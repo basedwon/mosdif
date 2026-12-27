@@ -1,6 +1,6 @@
 {
   "name": "mosdif",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Deterministic isomorphic JSON and text patches",
   "type": "commonjs",
   "main": "lib/mosdif.js",
@@ -16,7 +16,8 @@
     "README.md",
     "LICENSE",
     "CHANGELOG.md",
-    "examples"
+    "examples",
+    "docs/API.md"
   ],
   "unpkg": "dist/mosdif.js",
   "jsdelivr": "dist/mosdif.js",

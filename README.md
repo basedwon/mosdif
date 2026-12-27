@@ -1,142 +1,104 @@
 # Mosdif
 
-[![npm version](https://img.shields.io/npm/v/mosdif)](https://www.npmjs.com/package/mosdif)
-[![npm downloads](https://img.shields.io/npm/dw/mosdif)](https://www.npmjs.com/package/mosdif)
-[![license](https://img.shields.io/npm/l/mosdif)](LICENSE)
+[![npm version](https://img.shields.io/npm/v/mosdif)](https://www.npmjs.com/package/mosdif) [![npm downloads](https://img.shields.io/npm/dw/mosdif)](https://www.npmjs.com/package/mosdif) [![MIT license](https://img.shields.io/npm/l/mosdif)](https://github.com/basedwon/mosdif/blob/master/LICENSE)
 
-[Repository](https://github.com/basedwon/mosdif) · [Issues](https://github.com/basedwon/mosdif/issues) · [Changelog](CHANGELOG.md)
-Deterministic, dependency-free patches for text, JSON objects and mixed data.
-Mosdif runs in Node.js and browsers using the same patch grammar. It is useful
-when you want a compact, portable change description, not a collaborative
-merge engine.
+[GitHub](https://github.com/basedwon/mosdif) · [npm](https://www.npmjs.com/package/mosdif) · [Changelog](https://github.com/basedwon/mosdif/blob/master/CHANGELOG.md)
 
-## Install
+**Describe what changed, then apply the change anywhere.**
+
+Mosdif is a small JavaScript library for creating and applying portable patches to text, JSON objects and nested data. Instead of sending or storing a whole document after every edit, you can describe the changes as JSON and apply them to the original value.
+
+It uses the same deterministic patch format in Node.js and the browser, with no runtime dependencies. It is designed for applications that control their own document revisions, not for real-time collaborative merging.
+
+## Why Mosdif?
+
+- Record changes to notes, configuration, settings and JSON documents.
+- Send a patch to another process or device rather than an entire document.
+- Reconstruct a prior value using a reverse patch and the original base.
+- Check a retained base before applying a change to detect conflicting edits.
+
+## Get started
 
 ```sh
 npm install mosdif
 ```
 
-Use Node 16 or newer or a modern browser. The runtime has no dependencies.
-
-## Quick start
-
 ```js
 const { diff, apply, reverse } = require('mosdif')
 
-// Text
-const text = diff('Hello 🙂', 'Hello world 🙂')
-console.log(apply('Hello 🙂', text)) // Hello world 🙂
+const before = { title: 'Draft', text: 'Hello 🙂' }
+const after = { title: 'Final', text: 'Hello world 🙂' }
 
-// Objects
-const before = { name: 'Ada', active: true, obsolete: 1 }
-const after = { name: 'Ada L.', active: true, count: 2 }
-const object = diff(before, after)
-console.log(apply(before, object))
+const patch = diff(before, after)
+const result = apply(before, patch)
+console.log(result) // { title: 'Final', text: 'Hello world 🙂' }
 
-// Text inside nested objects, arrays and other JSON values
-const base = { doc: { title: 'Draft', text: 'First paragraph' },
-  items: [1, 2] }
-const next = { doc: { title: 'Draft', text: 'First paragraph revised' },
-  items: [2, 1] }
-const patch = diff(base, next)
-const result = apply(base, patch, { expectedBase: base })
-const restored = apply(result, reverse(base, patch))
-console.log(result, restored)
+const undo = reverse(before, patch)
+console.log(apply(result, undo)) // original document
 ```
 
-The patch and resulting values are detached from the inputs. Serialize a
-patch with ordinary JSON; apply it to a matching independently retained base.
-
-## Patch format
-
-```json
-{
-  "version": 1,
-  "ops": [
-    { "op": "set", "path": ["count"], "value": 2 },
-    { "op": "delete", "path": ["obsolete"] },
-    { "op": "text", "path": ["title"], "splice": [5, 0, " world"] }
-  ]
-}
-```
-
-Paths are arrays of own object-property names; intermediate objects must
-already exist. A root operation has an empty path and must be the only
-operation. A text splice is `[start, deleteCount, insert]`, in JavaScript
-UTF-16 code units, rather than grapheme or byte offsets. The generator
-finds the common prefix and suffix by Unicode code points. Operations
-are emitted in sorted object-key order; arrays retain their original order
-and are replaced as whole values. An unchanged input yields empty ops.
-
-## API
-
-| Function | Contract |
-| --- | --- |
-| `diff(base, result)` | Returns a versioned portable patch for two valid JSON values. |
-| `apply(base, patch, options?)` | Validates operations and applies them to a detached base. |
-| `reverse(base, patch)` | Returns a patch from the applied result back to the original base. |
-| `make(base, result)` | Selective DBed-compatible v1 patch for changed text or object roots; otherwise null. |
-| `applyLegacy(base, patch)` | Applies the existing selective v1 grammar (no empty ops or root replacement). |
-
-### Conflict handling and safety
+Text alone works just as well:
 
 ```js
 const { diff, apply } = require('mosdif')
-const saved = { text: 'old' }
-const patch = diff(saved, { text: 'new' })
-try {
-  apply({ text: 'concurrent edit' }, patch, { expectedBase: saved })
-} catch (error) {
-  console.log(error.code) // PATCH_CONFLICT
-}
+
+const patch = diff('Hello', 'Hello world')
+console.log(apply('Hello', patch)) // Hello world
 ```
 
-Supply a trusted retained expected base, not the newly read value; omission
-does not detect semantically conflicting edits. Invalid patch shapes, paths
-or text bounds reject with `PATCH_INVALID`. Valid values are portable JSON
-trees of finite numbers (except negative zero), strings, booleans, null,
-dense arrays and plain objects. Accessors, cycles, sparse arrays, non-JSON
-objects and other lossy inputs are rejected. Own-property operations do not
-traverse inherited prototypes. Reversal requires the original base, not
-just the forward patch.
+A patch is ordinary JSON. Serialize it with `JSON.stringify(patch)`, store or transmit it, and apply it against the matching base. Inputs are not mutated.
 
-### Algorithmic limits
+## In the browser
 
-Text differences use one prefix/suffix splice per changed string, not
-multiple minimal-edit hunks, fuzzy matching, OT or CRDTs. Arrays replace as
-ordered values rather than generating per-index changes. There is no
-automatic three-way merge, authentication, persistent history, reference
-extraction or I/O. DBed supplies those storage-side reference, verification
-and transaction responsibilities separately.
-
-## Browser usage
-
-Browser-aware imports select the generated isomorphic ESM distribution:
+With a browser-aware bundler (or an import map):
 
 ```js
 import Mosdif from 'mosdif'
-const patch = Mosdif.diff('old', 'new')
-console.log(Mosdif.apply('old', patch))
+
+const patch = Mosdif.diff('Draft', 'Final')
+console.log(Mosdif.apply('Draft', patch))
 ```
 
-Use a bundler/import map for the bare package name; for direct browser
-modules import the local `dist/mosdif.mjs` URL or
-`https://cdn.jsdelivr.net/npm/mosdif@0.1.0/dist/mosdif.mjs`.
+Or load the standalone script directly:
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/mosdif@0.1.0/dist/mosdif.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mosdif@0.1.1/dist/mosdif.js"></script>
 <script>
-  const patch = Mosdif.diff('old', 'new')
-  console.log(Mosdif.apply('old', patch))
+  const patch = Mosdif.diff('Draft', 'Final')
+  console.log(Mosdif.apply('Draft', patch))
 </script>
 ```
 
-## Examples and development
+For native browser modules, use the [ES module](https://cdn.jsdelivr.net/npm/mosdif@0.1.1/dist/mosdif.mjs) instead.
 
-Run [examples/patch.js](examples/patch.js) from the package root with
-`node examples/patch.js`. In the GitHub source checkout, `npm test`
-runs deterministic patch, reversal, malformed-input and conflict vectors.
-The source checkout's `build/README.md` describes the locked browser build.
-The independently downloadable distributions include the MIT license.
+## API at a glance
 
-[MIT license](LICENSE).
+| Function | What it does |
+| --- | --- |
+| `diff(base, result)` | Create a versioned patch between JSON values. |
+| `apply(base, patch, options?)` | Validate and apply the patch to a detached copy. |
+| `reverse(base, patch)` | Generate an inverse patch using the original base. |
+| `make(base, result)` | Generate a selective DBed-compatible patch for changed text or objects. |
+| `applyLegacy(base, patch)` | Apply the selective v1 format. |
+
+Use `apply(current, patch, { expectedBase: saved })` to refuse a conflicting edit. `saved` must be the independently retained original base. Without this option, Mosdif does not know whether another edit has occurred.
+
+## Compatibility and limits
+
+Node.js 16+ and modern browsers. Mosdif handles portable JSON values: plain objects, dense arrays, strings, booleans, null and finite numbers other than negative zero. It rejects malformed patches and unsupported values rather than silently converting them.
+
+Text changes use one prefix/suffix splice per changed string; arrays are replaced as ordered values. Mosdif is not a minimal-edit diff, OT/CRDT, three-way merge, persistence engine or authentication layer. Reverse patches require the original base.
+
+Learn more in the [patch format and API reference](https://github.com/basedwon/mosdif/blob/master/docs/API.md), or run the [patch example](https://github.com/basedwon/mosdif/blob/master/examples/patch.js). The source checkout includes a standalone regression suite (`npm test`) and [reproducible browser build instructions](https://github.com/basedwon/mosdif/blob/master/build/README.md).
+
+## Related projects
+
+Mosdif stands on its own. [DBed](https://github.com/basedwon/dbed) uses it for revisions and patch-backed data history.
+
+| Library | Purpose | Links |
+| --- | --- | --- |
+| DBed | Local database with schemas, transactions and history | [GitHub](https://github.com/basedwon/dbed) · [npm](https://www.npmjs.com/package/dbed) |
+| Levelplane | Persistent ordered key/value storage | [GitHub](https://github.com/basedwon/levelplane) · [npm](https://www.npmjs.com/package/levelplane) |
+| Starfort | Declarative access policies | [GitHub](https://github.com/basedwon/starfort) · [npm](https://www.npmjs.com/package/starfort) |
+
+MIT licensed.

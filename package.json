@@ -1,0 +1,54 @@
+{
+  "name": "mosdif",
+  "version": "0.1.0",
+  "description": "Deterministic isomorphic JSON and text patches",
+  "type": "commonjs",
+  "main": "lib/mosdif.js",
+  "license": "MIT",
+  "author": "Basedwon",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/basedwon/mosdif.git"
+  },
+  "files": [
+    "lib",
+    "dist",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    "examples"
+  ],
+  "unpkg": "dist/mosdif.js",
+  "jsdelivr": "dist/mosdif.js",
+  "scripts": {
+    "test": "node test/patches.js"
+  },
+  "engines": {
+    "node": ">=16",
+    "npm": ">=8"
+  },
+  "homepage": "https://github.com/basedwon/mosdif#readme",
+  "bugs": {
+    "url": "https://github.com/basedwon/mosdif/issues"
+  },
+  "keywords": [
+    "diff",
+    "patch",
+    "text",
+    "json",
+    "object",
+    "isomorphic",
+    "reversible"
+  ],
+  "exports": {
+    ".": {
+      "browser": {
+        "import": "./dist/mosdif.mjs",
+        "require": "./lib/mosdif.js"
+      },
+      "default": "./lib/mosdif.js"
+    },
+    "./browser": "./dist/mosdif.mjs",
+    "./package.json": "./package.json"
+  }
+}
